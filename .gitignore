@@ -14,3 +14,8 @@ venv/
 *.tfstate.*
 .terraform.lock.hcl
 infra/tfplan
+
+# Local rendu files
+rendu_assets/
+rendu_devops_sentiment_ai*.pdf
+sentiment-ai/
