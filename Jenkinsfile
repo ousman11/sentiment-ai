@@ -5,6 +5,7 @@ pipeline {
         IMAGE_NAME = 'sentiment-ai'
         REGISTRY = 'ghcr.io/VOTRE_PSEUDO'
         IMAGE_TAG = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim()
+        STAGING_URL = 'http://localhost:8001'
     }
 
     stages {
@@ -33,6 +34,7 @@ pipeline {
             steps {
                 sh '''
                     docker build -t ${IMAGE_NAME}:${IMAGE_TAG} .
+                    docker tag ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest
                     docker rm -f test-runner 2>/dev/null || true
 
                     set +e
@@ -125,15 +127,56 @@ pipeline {
             }
         }
 
+        stage('Terraform Validate') {
+            steps {
+                sh '''
+                    terraform -chdir=infra init -input=false
+                    terraform -chdir=infra validate
+                    terraform -chdir=infra plan \
+                        -var="image_tag=${IMAGE_TAG}" \
+                        -out=tfplan
+                '''
+            }
+        }
+
         stage('Deploy Staging') {
             when {
                 branch 'main'
             }
             steps {
                 sh '''
-                    docker compose down -v 2>/dev/null || true
-                    IMAGE_TAG=${IMAGE_TAG} docker compose up -d --build
-                    curl -f http://localhost:8080/health
+                    terraform -chdir=infra apply -auto-approve tfplan
+                    curl -f ${STAGING_URL}/health
+                '''
+            }
+        }
+
+        stage('Provision Monitoring') {
+            when {
+                branch 'main'
+            }
+            steps {
+                sh '''
+                    docker compose -f monitoring/docker-compose.yml up -d
+                    curl -f http://localhost:9090/-/ready
+                    curl -f http://localhost:3000/api/health
+                '''
+            }
+        }
+
+        stage('Smoke Test') {
+            when {
+                branch 'main'
+            }
+            steps {
+                sh '''
+                    curl -f ${STAGING_URL}/health
+                    curl -f -X POST ${STAGING_URL}/predict \
+                        -H 'Content-Type: application/json' \
+                        -d '{"text":"Excellent produit"}'
+                    curl -f ${STAGING_URL}/metrics | grep sentiment_predictions_total
+                    curl -f http://localhost:9090/api/v1/targets
+                    curl -f http://localhost:3000/api/health
                 '''
             }
         }
@@ -142,7 +185,6 @@ pipeline {
     post {
         always {
             sh 'docker rm -f test-runner 2>/dev/null || true'
-            sh 'docker compose down -v 2>/dev/null || true'
         }
         success {
             echo 'Pipeline OK'

@@ -1,0 +1,23 @@
+groups:
+  - name: sentiment-ai
+    rules:
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(
+            0.99,
+            rate(sentiment_prediction_duration_seconds_bucket[5m])
+          ) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Latence p99 elevee sur SentimentAI
+
+      - alert: HighErrorRate
+        expr: |
+          rate(http_requests_total{status=~"5.."}[5m]) > 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Erreurs 5xx detectees sur SentimentAI

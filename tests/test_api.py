@@ -50,3 +50,13 @@ def test_predict_rejects_empty_text() -> None:
     response = client.post("/predict", json={"text": ""})
 
     assert response.status_code == 422
+
+
+def test_metrics_endpoint_exposes_sentiment_metrics() -> None:
+    client.post("/predict", json={"text": "Excellent produit"})
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "sentiment_predictions_total" in response.text
+    assert "sentiment_confidence_score" in response.text

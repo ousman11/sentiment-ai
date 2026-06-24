@@ -1,0 +1,10 @@
+# Linux
+# docker_host = "unix:///var/run/docker.sock"
+
+# macOS Docker Desktop: remplacez VOTRE_USER
+# docker_host = "unix:///Users/VOTRE_USER/.docker/run/docker.sock"
+
+image_tag      = "latest"
+app_port       = 8001
+container_name = "sentiment-staging"
+network_name   = "cicd-network"

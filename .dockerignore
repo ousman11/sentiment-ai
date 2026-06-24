@@ -13,3 +13,5 @@ venv/
 .terraform/
 *.tfstate
 *.tfstate.*
+infra/tfplan
+monitoring/grafana/dashboards/*.tmp
